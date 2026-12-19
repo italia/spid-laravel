@@ -274,7 +274,7 @@ class SPIDAuth extends Controller
                 throw new RuntimeException('error');
             }
 
-            $metadata = str_replace('xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"', 'xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" xmlns:spid="https://spid.gov.it/saml-extensions"', $metadata);
+            $metadata = str_replace('xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"', 'xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" xmlns:spid="https://spid.gov.it/saml-extensions" xmlns:fpa="https://spid.gov.it/invoicing-extensions"', $metadata);
             $document = new DOMDocument();
             $document->loadXML($metadata);
 
@@ -302,37 +302,39 @@ class SPIDAuth extends Controller
                 }
 
                 if ($cessionarioCommittente = $contact['CessionarioCommittente'] ?? null) {
-                    $cessionarioCommittenteNode = $document->createElement('spid:CessionarioCommittente');
+                    $cessionarioCommittenteNode = $document->createElement('fpa:CessionarioCommittente');
 
                     if ($datiAnagrafici = $cessionarioCommittente['DatiAnagrafici'] ?? null) {
-                        $datiAnagraficiNode = $document->createElement('spid:DatiAnagrafici');
+                        $datiAnagraficiNode = $document->createElement('fpa:DatiAnagrafici');
                         if ($idFiscaleIVA = $datiAnagrafici['IdFiscaleIVA'] ?? null) {
-                            $datiAnagraficiNode->appendChild($document->createElement('spid:IdPaese', $idFiscaleIVA['IdPaese']));
-                            $datiAnagraficiNode->appendChild($document->createElement('spid:IdCodice', $idFiscaleIVA['IdCodice']));
+                            $idFiscaleIVANode = $document->createElement('fpa:IdFiscaleIVA');
+                            $idFiscaleIVANode->appendChild($document->createElement('fpa:IdPaese', $idFiscaleIVA['IdPaese']));
+                            $idFiscaleIVANode->appendChild($document->createElement('fpa:IdCodice', $idFiscaleIVA['IdCodice']));
+                            $datiAnagraficiNode->appendChild($idFiscaleIVANode);
                         }
 
                         if ($anagrafica = $datiAnagrafici['Anagrafica'] ?? null) {
-                            $anagraficaNode = $datiAnagraficiNode->appendChild($document->createElement('spid:Anagrafica'));
-                            $anagraficaNode->appendChild($document->createElement('spid:Denominazione', $anagrafica['Denominazione']));
+                            $anagraficaNode = $datiAnagraficiNode->appendChild($document->createElement('fpa:Anagrafica'));
+                            $anagraficaNode->appendChild($document->createElement('fpa:Denominazione', $anagrafica['Denominazione']));
                             $datiAnagraficiNode->appendChild($anagraficaNode);
                         }
 
                         $cessionarioCommittenteNode->appendChild($datiAnagraficiNode);
-
-                        $extensions->appendChild($cessionarioCommittenteNode);
                     }
 
                     if ($sede = $cessionarioCommittente['Sede'] ?? null) {
-                        $sedeNode = $document->createElement('spid:Sede');
-                        $sedeNode->appendChild($document->createElement('spid:Indirizzo', $sede['Indirizzo']));
-                        $sedeNode->appendChild($document->createElement('spid:NumeroCivico', $sede['NumeroCivico']));
-                        $sedeNode->appendChild($document->createElement('spid:CAP', $sede['CAP']));
-                        $sedeNode->appendChild($document->createElement('spid:Comune', $sede['Comune']));
-                        $sedeNode->appendChild($document->createElement('spid:Provincia', $sede['Provincia']));
-                        $sedeNode->appendChild($document->createElement('spid:Nazione', $sede['Nazione']));
+                        $sedeNode = $document->createElement('fpa:Sede');
+                        $sedeNode->appendChild($document->createElement('fpa:Indirizzo', $sede['Indirizzo']));
+                        $sedeNode->appendChild($document->createElement('fpa:NumeroCivico', $sede['NumeroCivico']));
+                        $sedeNode->appendChild($document->createElement('fpa:CAP', $sede['CAP']));
+                        $sedeNode->appendChild($document->createElement('fpa:Comune', $sede['Comune']));
+                        $sedeNode->appendChild($document->createElement('fpa:Provincia', $sede['Provincia']));
+                        $sedeNode->appendChild($document->createElement('fpa:Nazione', $sede['Nazione']));
 
-                        $extensions->appendChild($sedeNode);
+                        $cessionarioCommittenteNode->appendChild($sedeNode);
                     }
+
+                    $extensions->appendChild($cessionarioCommittenteNode);
                 }
                 $cp->appendChild($extensions);
 

@@ -8,6 +8,7 @@
 - CircleCI: apply the SPID patch during tests, add PHP 8.4/8.5 and Laravel 13
 - Document SPID Validator and SPID Demo setup (#107)
 - Add SPID strict-compliance tests for the AuthnRequest (#107)
+- Fix the billing contact in SP metadata: emit `CessionarioCommittente` in the invoicing namespace with the structure required by SPID Avviso 29
 
 ## [v2.1.0-beta] - 2025-12-18
 

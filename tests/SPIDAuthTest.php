@@ -3,6 +3,7 @@
 namespace Italia\SPIDAuth\Tests;
 
 use DOMDocument;
+use DOMXPath;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Event;
 use Italia\SPIDAuth\Events\LoginEvent;
@@ -446,6 +447,28 @@ class SPIDAuthTest extends SPIDAuthBaseTestCase
         $this->libxml_display_errors();
 
         $this->assertTrue($ret);
+    }
+
+    public function testMetadataBillingContact()
+    {
+        // md:Extensions is validated laxly, so an element the schemas do not
+        // declare passes testMetadataSPPrivate: look the structure up explicitly.
+        $metadata = new DOMDocument();
+
+        $response = $this->get($this->metadataURL);
+
+        $response->assertStatus(200);
+        $metadata->loadXML($response->getContent());
+
+        $xpath = new DOMXPath($metadata);
+        $xpath->registerNamespace('md', 'urn:oasis:names:tc:SAML:2.0:metadata');
+        $xpath->registerNamespace('fpa', 'https://spid.gov.it/invoicing-extensions');
+        $cessionario = '//md:ContactPerson[@contactType="billing"]/md:Extensions/fpa:CessionarioCommittente';
+
+        $this->assertSame('IT', $xpath->evaluate("string($cessionario/fpa:DatiAnagrafici/fpa:IdFiscaleIVA/fpa:IdPaese)"));
+        $this->assertSame('12345678901', $xpath->evaluate("string($cessionario/fpa:DatiAnagrafici/fpa:IdFiscaleIVA/fpa:IdCodice)"));
+        $this->assertSame('Società dei collaudi', $xpath->evaluate("string($cessionario/fpa:DatiAnagrafici/fpa:Anagrafica/fpa:Denominazione)"));
+        $this->assertSame('Milano', $xpath->evaluate("string($cessionario/fpa:Sede/fpa:Comune)"));
     }
 
     public function testMetadataCarriesSPIDPatch()
