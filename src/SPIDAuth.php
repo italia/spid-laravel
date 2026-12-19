@@ -10,6 +10,7 @@ namespace Italia\SPIDAuth;
 
 use Carbon\Carbon;
 use DOMDocument;
+use DOMElement;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -274,7 +275,7 @@ class SPIDAuth extends Controller
                 throw new RuntimeException('error');
             }
 
-            $metadata = str_replace('xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"', 'xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" xmlns:spid="https://spid.gov.it/saml-extensions"', $metadata);
+            $metadata = str_replace('xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"', 'xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" xmlns:spid="https://spid.gov.it/saml-extensions" xmlns:fpa="https://spid.gov.it/invoicing-extensions"', $metadata);
             $document = new DOMDocument();
             $document->loadXML($metadata);
 
@@ -290,56 +291,58 @@ class SPIDAuth extends Controller
 
                 if ($isPrivate) {
                     $extensions->appendChild($document->createElement('spid:Private'));
-                    $extensions->appendChild($document->createElement('spid:VATNumber', $contact['VATNumber']));
+                    $this->appendTextElement($extensions, 'spid:VATNumber', $contact['VATNumber']);
                     if ($fiscalCode = $contact['FiscalCode'] ?? null) {
-                        $extensions->appendChild($document->createElement('spid:FiscalCode', $fiscalCode));
+                        $this->appendTextElement($extensions, 'spid:FiscalCode', $fiscalCode);
                     }
                 }
 
                 if ($isPublic) {
                     $extensions->appendChild($document->createElement('spid:Public'));
-                    $extensions->appendChild($document->createElement('spid:IPACode', $contact['IPACode']));
+                    $this->appendTextElement($extensions, 'spid:IPACode', $contact['IPACode']);
                 }
 
                 if ($cessionarioCommittente = $contact['CessionarioCommittente'] ?? null) {
-                    $cessionarioCommittenteNode = $document->createElement('spid:CessionarioCommittente');
+                    $cessionarioCommittenteNode = $document->createElement('fpa:CessionarioCommittente');
 
                     if ($datiAnagrafici = $cessionarioCommittente['DatiAnagrafici'] ?? null) {
-                        $datiAnagraficiNode = $document->createElement('spid:DatiAnagrafici');
+                        $datiAnagraficiNode = $document->createElement('fpa:DatiAnagrafici');
                         if ($idFiscaleIVA = $datiAnagrafici['IdFiscaleIVA'] ?? null) {
-                            $datiAnagraficiNode->appendChild($document->createElement('spid:IdPaese', $idFiscaleIVA['IdPaese']));
-                            $datiAnagraficiNode->appendChild($document->createElement('spid:IdCodice', $idFiscaleIVA['IdCodice']));
+                            $idFiscaleIVANode = $document->createElement('fpa:IdFiscaleIVA');
+                            $this->appendTextElement($idFiscaleIVANode, 'fpa:IdPaese', $idFiscaleIVA['IdPaese']);
+                            $this->appendTextElement($idFiscaleIVANode, 'fpa:IdCodice', $idFiscaleIVA['IdCodice']);
+                            $datiAnagraficiNode->appendChild($idFiscaleIVANode);
                         }
 
                         if ($anagrafica = $datiAnagrafici['Anagrafica'] ?? null) {
-                            $anagraficaNode = $datiAnagraficiNode->appendChild($document->createElement('spid:Anagrafica'));
-                            $anagraficaNode->appendChild($document->createElement('spid:Denominazione', $anagrafica['Denominazione']));
+                            $anagraficaNode = $datiAnagraficiNode->appendChild($document->createElement('fpa:Anagrafica'));
+                            $this->appendTextElement($anagraficaNode, 'fpa:Denominazione', $anagrafica['Denominazione']);
                             $datiAnagraficiNode->appendChild($anagraficaNode);
                         }
 
                         $cessionarioCommittenteNode->appendChild($datiAnagraficiNode);
-
-                        $extensions->appendChild($cessionarioCommittenteNode);
                     }
 
                     if ($sede = $cessionarioCommittente['Sede'] ?? null) {
-                        $sedeNode = $document->createElement('spid:Sede');
-                        $sedeNode->appendChild($document->createElement('spid:Indirizzo', $sede['Indirizzo']));
-                        $sedeNode->appendChild($document->createElement('spid:NumeroCivico', $sede['NumeroCivico']));
-                        $sedeNode->appendChild($document->createElement('spid:CAP', $sede['CAP']));
-                        $sedeNode->appendChild($document->createElement('spid:Comune', $sede['Comune']));
-                        $sedeNode->appendChild($document->createElement('spid:Provincia', $sede['Provincia']));
-                        $sedeNode->appendChild($document->createElement('spid:Nazione', $sede['Nazione']));
+                        $sedeNode = $document->createElement('fpa:Sede');
+                        $this->appendTextElement($sedeNode, 'fpa:Indirizzo', $sede['Indirizzo']);
+                        $this->appendTextElement($sedeNode, 'fpa:NumeroCivico', $sede['NumeroCivico']);
+                        $this->appendTextElement($sedeNode, 'fpa:CAP', $sede['CAP']);
+                        $this->appendTextElement($sedeNode, 'fpa:Comune', $sede['Comune']);
+                        $this->appendTextElement($sedeNode, 'fpa:Provincia', $sede['Provincia']);
+                        $this->appendTextElement($sedeNode, 'fpa:Nazione', $sede['Nazione']);
 
-                        $extensions->appendChild($sedeNode);
+                        $cessionarioCommittenteNode->appendChild($sedeNode);
                     }
+
+                    $extensions->appendChild($cessionarioCommittenteNode);
                 }
                 $cp->appendChild($extensions);
 
-                $cp->appendChild($document->createElement('md:EmailAddress', $contact['EmailAddress']));
+                $this->appendTextElement($cp, 'md:EmailAddress', $contact['EmailAddress']);
 
                 if ($telephoneNumber = $contact['TelephoneNumber'] ?? null) {
-                    $cp->appendChild($document->createElement('md:TelephoneNumber', $telephoneNumber));
+                    $this->appendTextElement($cp, 'md:TelephoneNumber', $telephoneNumber);
                 }
 
                 $root->appendChild($cp);
@@ -741,6 +744,22 @@ class SPIDAuth extends Controller
         }
 
         return $this->saml;
+    }
+
+    /**
+     * Append a child element with the given text content, escaping it as needed.
+     *
+     * DOMDocument::createElement() does not escape ampersands in its value.
+     *
+     * @param DOMElement $parent element to append to
+     * @param string $name qualified name of the new element
+     * @param string $value text content of the new element
+     */
+    protected function appendTextElement(DOMElement $parent, string $name, string $value): void
+    {
+        $element = $parent->ownerDocument->createElement($name);
+        $element->appendChild($parent->ownerDocument->createTextNode($value));
+        $parent->appendChild($element);
     }
 
     /**
