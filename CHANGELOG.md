@@ -9,6 +9,7 @@
 - Document SPID Validator and SPID Demo setup (#107)
 - Add SPID strict-compliance tests for the AuthnRequest (#107)
 - Fix the billing contact in SP metadata: emit `CessionarioCommittente` in the invoicing namespace with the structure required by SPID Avviso 29
+- Escape the values of `sp_contact_persons` in SP metadata: a `&` was dropped or, with older libxml versions, made the metadata endpoint fail
 
 ## [v2.1.0-beta] - 2025-12-18
 

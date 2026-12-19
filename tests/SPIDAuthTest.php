@@ -471,6 +471,19 @@ class SPIDAuthTest extends SPIDAuthBaseTestCase
         $this->assertSame('Milano', $xpath->evaluate("string($cessionario/fpa:Sede/fpa:Comune)"));
     }
 
+    public function testMetadataEscapesContactValues()
+    {
+        Config::set('spid-auth.sp_contact_persons.billing.CessionarioCommittente.DatiAnagrafici.Anagrafica.Denominazione', 'Rossi & Figli <Srl>');
+        $metadata = new DOMDocument();
+
+        $response = $this->get($this->metadataURL);
+
+        $response->assertStatus(200);
+        $metadata->loadXML($response->getContent());
+
+        $this->assertSame('Rossi & Figli <Srl>', $metadata->getElementsByTagName('Denominazione')->item(0)->textContent);
+    }
+
     public function testMetadataCarriesSPIDPatch()
     {
         // These come from patches/php-saml-4.3-spid.patch: the stock toolkit
