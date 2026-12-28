@@ -114,6 +114,21 @@ class SPIDAuthTest extends SPIDAuthBaseTestCase
         $response->assertRedirect();
     }
 
+    public function testDoLoginKeepsIntendedURLAsLongAsRequestCookies()
+    {
+        $this->setSPIDAuthMock();
+
+        $this->withSession([
+            'url.intended' => 'intendedURL',
+        ])->post($this->doLoginURL, ['provider' => 'test']);
+
+        $this->travel(9)->minutes();
+        $this->assertTrue(cache()->has('RANDOM_STRING'));
+
+        $this->travel(2)->minutes();
+        $this->assertFalse(cache()->has('RANDOM_STRING'));
+    }
+
     public function testAcs()
     {
         Event::fake();
@@ -168,6 +183,20 @@ class SPIDAuthTest extends SPIDAuthBaseTestCase
         $response->assertSessionHas('spid_nameId', 'nameId');
         $response->assertSessionHas('spid_user');
         $response->assertRedirect('intendedURL');
+    }
+
+    public function testAcsWhenLoginTakesMoreThanFiveMinutes()
+    {
+        $this->setSPIDAuthMock();
+
+        $response = $this->withCookies([
+            'spid_lastRequestId' => 'UNIQUE_ID',
+            'spid_lastRequestIssueInstant' => SAMLUtils::parseTime2SAML(time() - 480),
+            'spid_idp' => 'test',
+        ])->post($this->acsURL);
+
+        $response->assertSessionHas('spid_sessionId', 'sessionId');
+        $response->assertRedirect($this->afterLoginURL);
     }
 
     public function testAcsWithMissingRequestId()
