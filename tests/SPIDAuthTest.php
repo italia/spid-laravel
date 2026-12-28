@@ -114,6 +114,21 @@ class SPIDAuthTest extends SPIDAuthBaseTestCase
         $response->assertRedirect();
     }
 
+    public function testDoLoginKeepsIntendedURLAsLongAsRequestCookies()
+    {
+        $this->setSPIDAuthMock();
+
+        $this->withSession([
+            'url.intended' => 'intendedURL',
+        ])->post($this->doLoginURL, ['provider' => 'test']);
+
+        $this->travel(9)->minutes();
+        $this->assertTrue(cache()->has('RANDOM_STRING'));
+
+        $this->travel(2)->minutes();
+        $this->assertFalse(cache()->has('RANDOM_STRING'));
+    }
+
     public function testAcs()
     {
         Event::fake();

@@ -80,7 +80,7 @@ class SPIDAuth extends Controller
             if (session()->has('url.intended')) {
                 cache([$relayState => [
                     'url.intended' => session('url.intended'),
-                ]], 300);
+                ]], 600);
             }
 
             return redirect($idpRedirectTo);
