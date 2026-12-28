@@ -170,6 +170,20 @@ class SPIDAuthTest extends SPIDAuthBaseTestCase
         $response->assertRedirect('intendedURL');
     }
 
+    public function testAcsWhenLoginTakesMoreThanFiveMinutes()
+    {
+        $this->setSPIDAuthMock();
+
+        $response = $this->withCookies([
+            'spid_lastRequestId' => 'UNIQUE_ID',
+            'spid_lastRequestIssueInstant' => SAMLUtils::parseTime2SAML(time() - 480),
+            'spid_idp' => 'test',
+        ])->post($this->acsURL);
+
+        $response->assertSessionHas('spid_sessionId', 'sessionId');
+        $response->assertRedirect($this->afterLoginURL);
+    }
+
     public function testAcsWithMissingRequestId()
     {
         $this->setSPIDAuthMock();

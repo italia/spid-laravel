@@ -508,11 +508,16 @@ class SPIDAuth extends Controller
             throw new SPIDLoginException('SAML response validation error: invalid IssueInstant attribute', SPIDLoginException::SAML_VALIDATION_ERROR, $e);
         }
 
-        if (abs($responseIssueInstantTime - $requestIssueInstantTime) > 300) {
+        // Allow 5 minutes of clock skew before the request and after the current time:
+        // the time spent by the user on the IdP pages must not count.
+        $earliestIssueInstantTime = $requestIssueInstantTime - 300;
+        $latestIssueInstantTime = time() + 300;
+
+        if ($responseIssueInstantTime < $earliestIssueInstantTime || $responseIssueInstantTime > $latestIssueInstantTime) {
             throw new SPIDLoginException('SAML response validation error: wrong Response IssueInstant attribute', SPIDLoginException::SAML_VALIDATION_ERROR);
         }
 
-        if (abs($assertionIssueInstantTime - $requestIssueInstantTime) > 300) {
+        if ($assertionIssueInstantTime < $earliestIssueInstantTime || $assertionIssueInstantTime > $latestIssueInstantTime) {
             throw new SPIDLoginException('SAML response validation error: wrong Assertion IssueInstant attribute', SPIDLoginException::SAML_VALIDATION_ERROR);
         }
     }

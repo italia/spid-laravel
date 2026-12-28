@@ -231,7 +231,10 @@ class ResponseValidationTest extends SPIDAuthBaseTestCase
             'responseIssueInstant' => SAMLUtils::parseTime2SAML(time() + 400),
             'exceptionMessage' => 'SAML response validation error: wrong Response IssueInstant attribute',
         ]);
+    }
 
+    public function testResponseIssueInstantBeforeRequest()
+    {
         $this->runValidationTest([
             'responseXmlFile' => 'valid_level1.xml',
             'responseIssueInstant' => SAMLUtils::parseTime2SAML(time() - 400),
@@ -246,7 +249,10 @@ class ResponseValidationTest extends SPIDAuthBaseTestCase
             'assertionIssueInstant' => SAMLUtils::parseTime2SAML(time() + 400),
             'exceptionMessage' => 'SAML response validation error: wrong Assertion IssueInstant attribute',
         ]);
+    }
 
+    public function testAssertionIssueInstantBeforeRequest()
+    {
         $this->runValidationTest([
             'responseXmlFile' => 'valid_level1.xml',
             'assertionIssueInstant' => SAMLUtils::parseTime2SAML(time() - 400),
